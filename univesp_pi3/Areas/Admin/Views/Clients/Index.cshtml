@@ -1,0 +1,45 @@
+@model List<univesp_pi2.Areas.Admin.Models.ClientViewModel>
+@{ 
+    ViewData["Title"] = "Gerenciamento de Clientes"; 
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h4 class="fw-bold mb-0">Clientes</h4>
+</div>
+
+<div class="card shadow-sm border-0">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table align-middle table-hover mb-0">
+                <thead class="bg-light">
+                    <tr>
+                        <th class="ps-4">Nome do Cliente</th>
+                        <th>E-mail</th>
+                        <th>Data de Cadastro</th>
+                        <th class="text-center pe-4">Total de Pedidos</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var client in Model)
+                    {
+                        <tr>
+                            <td class="ps-4">
+                                <p class="fw-semibold mb-0">@client.Name</p>
+                            </td>
+                            <td>
+                                <span class="text-muted">@client.Email</span>
+                            </td>
+                            @* Formatação da data para o padrão brasileiro *@
+                            <td>@client.JoinDate.ToString("dd/MM/yyyy")</td>
+                            <td class="text-center pe-4">
+                                <span class="badge bg-light text-dark border px-3">
+                                    @client.TotalOrders
+                                </span>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

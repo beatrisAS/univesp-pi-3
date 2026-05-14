@@ -1,0 +1,190 @@
+@model univesp_pi2.Areas.Admin.Models.DashboardViewModel
+@{
+    ViewData["Title"] = "Dashboard de Análise";
+}
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/6.0.1/signalr.min.js"></script>
+
+<div class="row g-4 mb-4">
+    <div class="col-md-6 col-lg-3">
+        <div class="card summary-card h-100 border-start border-primary border-4 shadow-sm">
+            <div class="card-body">
+                <h6 class="text-muted small text-uppercase">Vendas Totais</h6>
+                <p class="h3 fw-bold mb-0" id="vendas-totais">@Model.VendasTotais.ToString("C")</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6 col-lg-3">
+        <div class="card summary-card h-100 border-start border-success border-4 shadow-sm">
+            <div class="card-body">
+                <h6 class="text-muted small text-uppercase">Pedidos Realizados</h6>
+                <p class="h3 fw-bold mb-0" id="total-pedidos">@Model.TotalPedidos</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6 col-lg-3">
+        <div class="card summary-card h-100 border-start border-info border-4 shadow-sm">
+            <div class="card-body">
+                <h6 class="text-muted small text-uppercase">Base de Clientes</h6>
+                <p class="h3 fw-bold mb-0" id="total-clientes">@Model.TotalClientes</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6 col-lg-3">
+        <div class="card summary-card h-100 border-start border-danger border-4 shadow-sm">
+            <div class="card-body">
+                <h6 class="text-muted small text-uppercase">Alerta de Estoque</h6>
+                <p class="h3 fw-bold mb-0">@Model.ProdutosBaixoEstoque <small class="fs-6 text-danger">críticos</small></p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-8">
+        <div class="card h-100 shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title fw-bold mb-4">Análise de Performance (Tempo Real)</h5>
+                <div style="height: 300px;">
+                    <canvas id="vendasChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-4">
+        <div class="card h-100 shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title fw-bold mb-4 text-center">Status dos Pedidos</h5>
+                <div style="height: 250px; position: relative;">
+                    <canvas id="statusChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="card h-100 shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title fw-bold mb-3">Ranking de Produtos (Menor Estoque)</h5>
+                <ul class="list-group list-group-flush" id="lista-produtos">
+                    @foreach(var product in Model.ProdutosMaisVendidos)
+                    {
+                        <li class="list-group-item d-flex align-items-center px-0">
+                            <img src="@product.ImageUrl" width="45" height="45" class="rounded me-3 border object-fit-cover" alt="@product.Name" />
+                            <div class="flex-grow-1">
+                                <p class="fw-semibold mb-0">@product.Name</p>
+                                <small class="text-muted">Estoque: <span class="@(product.Stock < 5 ? "text-danger fw-bold" : "")">@product.Stock un</span></small>
+                            </div>
+                            <span class="fw-bold">@product.FinalPrice.ToString("C")</span>
+                        </li>
+                    }
+                </ul>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card h-100 shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title fw-bold mb-3">Últimas Transações</h5>
+                <ul class="list-group list-group-flush" id="lista-pedidos">
+                     @foreach(var order in Model.PedidosRecentes)
+                    {
+                        <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                            <div>
+                                <p class="fw-semibold mb-0">#@order.Id.ToString("000")</p>
+                                <small class="text-muted">@order.ClienteNome</small>
+                            </div>
+                            <span class="badge @(order.Status == "Enviado" ? "bg-primary" : "bg-warning")">@order.Status</span>
+                            <span class="fw-bold">@order.Total.ToString("C")</span>
+                        </li>
+                    }
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 1. Dados do C# para o JavaScript
+    const labelsVendas = @Html.Raw(Json.Serialize(Model.LabelsVendas));
+    const valoresVendas = @Html.Raw(Json.Serialize(Model.ValoresVendas));
+    const labelsStatus = @Html.Raw(Json.Serialize(Model.LabelsStatus));
+    const valoresStatus = @Html.Raw(Json.Serialize(Model.ValoresStatus));
+
+    // 2. Gráfico de Linha (Performance)
+    const ctxVendas = document.getElementById('vendasChart').getContext('2d');
+    const vendasChart = new Chart(ctxVendas, {
+        type: 'line',
+        data: {
+            labels: labelsVendas,
+            datasets: [{
+                label: 'Vendas (R$)',
+                data: valoresVendas,
+                borderColor: '#0d6efd',
+                backgroundColor: 'rgba(13, 110, 253, 0.1)',
+                fill: true,
+                tension: 0.4
+            }]
+        },
+        options: { 
+            responsive: true, 
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } }
+        }
+    });
+
+    // 3. Gráfico de Pizza (Status) - AJUSTADO
+    const ctxStatus = document.getElementById('statusChart').getContext('2d');
+    const statusChart = new Chart(ctxStatus, {
+        type: 'doughnut',
+        data: {
+            labels: labelsStatus.length > 0 ? labelsStatus : ["Sem Dados"],
+            datasets: [{
+                data: valoresStatus.length > 0 ? valoresStatus : [1],
+                backgroundColor: ['#0d6efd', '#ffc107', '#dc3545', '#198754', '#adb5bd'],
+                borderWidth: 2,
+                borderColor: '#ffffff'
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '70%', // Estilo Doughnut
+            plugins: {
+                legend: { position: 'bottom' }
+            }
+        }
+    });
+
+    // 4. SignalR para Atualização em Tempo Real
+    const connection = new signalR.HubConnectionBuilder()
+        .withUrl("/dashboardHub")
+        .withAutomaticReconnect()
+        .build();
+
+    connection.on("ReceiveDashboardUpdate", function (data) {
+        // Atualiza Cards
+        document.getElementById("vendas-totais").innerText = 
+            new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(data.vendasTotais);
+        document.getElementById("total-pedidos").innerText = data.totalPedidos;
+        document.getElementById("total-clientes").innerText = data.totalClientes;
+
+        // Adiciona novo ponto no gráfico de vendas
+        vendasChart.data.datasets[0].data.push(data.ultimoPedidoValor);
+        vendasChart.data.labels.push(new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}));
+        if(vendasChart.data.labels.length > 10) {
+            vendasChart.data.labels.shift();
+            vendasChart.data.datasets[0].data.shift();
+        }
+        vendasChart.update();
+
+        // Para atualizar a Pizza e as Listas com precisão, o reload é mais seguro
+        // location.reload(); 
+    });
+
+    connection.start().catch(err => console.error("Erro no SignalR: ", err));
+</script>

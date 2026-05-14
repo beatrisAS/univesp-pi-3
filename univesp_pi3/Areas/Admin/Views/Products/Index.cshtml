@@ -1,0 +1,81 @@
+@model List<Product>
+@using univesp_pi2.Models;
+@{ ViewData["Title"] = "Gerenciamento de Produtos"; }
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h4 class="fw-bold mb-0">Gerenciamento de Produtos</h4>
+    <a asp-action="Create" class="btn btn-primary btn-sm">
+        <i data-lucide="plus"></i> Novo Produto
+    </a>
+</div>
+
+<div class="card shadow-sm border-0">
+    <div class="card-body">
+        <table class="table align-middle table-hover">
+            <thead class="table-light">
+                <tr>
+                    <th>Produto</th>
+                    <th>Código</th>
+                    <th>Categoria</th>
+                    <th>Preço</th>
+                    <th class="text-center">Quantidade</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var product in Model)
+                {
+                    <tr>
+                        <td>
+                            <div class="d-flex align-items-center">
+                                <img src="@product.ImageUrl" width="45" height="45" class="rounded me-3 border object-fit-cover" alt="@product.Name" />
+                                <div>
+                                    <p class="fw-semibold mb-0">@product.Name</p>
+                                    <small class="text-muted">@product.Brand</small>
+                                </div>
+                            </div>
+                        </td>
+                        <td><code class="text-dark">@product.Code</code></td>
+                        <td><span class="badge bg-light text-dark border">@product.Category</span></td>
+                        <td class="fw-bold">@product.FinalPrice.ToString("C")</td>
+                        <td class="text-center">
+                            <span class="fw-bold @(product.Stock <= 5 ? "text-danger" : "text-dark")">@product.Stock</span>
+                        </td>
+                        <td>
+                            @if (product.Stock > 10)
+                            {
+                                <span class="badge bg-success-subtle text-success border border-success-subtle px-3">
+                                    <i class="bi bi-check-circle me-1"></i> Normal
+                                </span>
+                            }
+                            else if (product.Stock > 0)
+                            {
+                                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-3">
+                                    <i class="bi bi-exclamation-triangle me-1"></i> Crítico
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-3">
+                                    <i class="bi bi-x-circle me-1"></i> Esgotado
+                                </span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/6.0.1/signalr.min.js"></script>
+    <script>
+        // Script para atualizar a página caso ocorra uma venda enquanto o admin olha a tabela
+        const connection = new signalR.HubConnectionBuilder().withUrl("/dashboardHub").build();
+        connection.on("ReceiveDashboardUpdate", function () {
+            location.reload(); // Recarrega a lista para mostrar o novo estoque
+        });
+        connection.start();
+    </script>
+}

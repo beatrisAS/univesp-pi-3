@@ -1,0 +1,244 @@
+﻿@using univesp_pi2.Models
+@using univesp_pi2.Helpers
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.AspNetCore.Http
+@inject IHttpContextAccessor HttpContextAccessor
+@inject SignInManager<IdentityUser> SignInManager
+@inject UserManager<IdentityUser> UserManager
+
+@{
+    var sessionName = HttpContextAccessor.HttpContext?.Session.GetString("UserName");
+    var identityName = User.Identity?.IsAuthenticated == true ? User.Identity.Name : null;
+    var currentUserName = !string.IsNullOrEmpty(sessionName) ? sessionName : identityName;
+    var isUserLogged = !string.IsNullOrEmpty(currentUserName);
+    var cartItems = Context.Session.Get<List<CartItemViewModel>>("Cart");
+    var cartItemCount = cartItems?.Count ?? 0;
+}
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - ML3 Peças Automotivas</title>
+
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'><path fill='white' d='M16.7 8.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z'/></svg>">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    
+    @await RenderSectionAsync("Styles", required: false)
+
+    <style>
+        /* === POPUPS E OVERLAYS === */
+        .popup-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0, 0, 0, 0.6); display: none; align-items: center; justify-content: center; z-index: 2000; backdrop-filter: blur(5px); }
+        .popup-card { background-color: white; padding: 2.5rem; text-align: center; border-radius: 12px; width: 90%; max-width: 400px; }
+        
+        /* === PAINEL DE ACESSIBILIDADE === */
+        #btnAcessibilidade { position: fixed; bottom: 20px; right: 20px; background-color: #0056b3; color: white; width: 60px; height: 60px; border: none; border-radius: 50%; cursor: pointer; z-index: 1051; box-shadow: 0 4px 15px rgba(0,0,0,0.3); display: flex; align-items: center; justify-content: center; transition: transform 0.3s ease; }
+        #btnAcessibilidade:hover { transform: scale(1.1); }
+        #painelAcessibilidade { position: fixed; bottom: 90px; right: 20px; background-color: white; border: 1px solid #ddd; padding: 20px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); z-index: 1050; width: 280px; display: none; }
+        #painelAcessibilidade.ativo { display: block; animation: slideUp 0.3s ease; }
+
+        @@keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* === ALTO CONTRASTE REFORÇADO (GLOBAL) === */
+        body.alto-contraste, 
+        body.alto-contraste main, 
+        body.alto-contraste section, 
+        body.alto-contraste .card,
+        body.alto-contraste div:not(.enabled) { 
+            background-color: #000 !important; 
+            color: #fff !important; 
+        }
+
+        body.alto-contraste h1, body.alto-contraste h2, body.alto-contraste h3, 
+        body.alto-contraste h4, body.alto-contraste h5, body.alto-contraste h6, 
+        body.alto-contraste p, body.alto-contraste span, body.alto-contraste label, 
+        body.alto-contraste strong, body.alto-contraste b, body.alto-contraste small { 
+            color: #fff !important; 
+        }
+
+        body.alto-contraste a { color: #ffff00 !important; text-decoration: underline !important; font-weight: bold; }
+        body.alto-contraste .btn { border: 2px solid #fff !important; }
+        body.alto-contraste .btn-primary, body.alto-contraste .btn-success { background-color: #ffff00 !important; color: #000 !important; border: 1px solid #fff !important; }
+        
+        body.alto-contraste .form-control, body.alto-contraste input, body.alto-contraste select { 
+            background-color: #000 !important; 
+            color: #fff !important; 
+            border: 2px solid #fff !important; 
+        }
+
+        body.alto-contraste header, body.alto-contraste footer, body.alto-contraste .bg-dark-blue-primary { 
+            background-color: #000 !important; 
+            border-bottom: 2px solid #fff !important; 
+        }
+
+        body.guias-visuais *:focus { outline: 4px solid #ffc107 !important; outline-offset: 2px; }
+    </style>
+</head>
+<body>
+
+    <div vw class="enabled">
+        <div vw-access-button class="active"></div>
+        <div vw-plugin-wrapper><div class="vw-plugin-top-wrapper"></div></div>
+    </div>
+
+    @* Popup Logout *@
+    <div id="logout-popup" class="popup-overlay">
+        <div class="popup-card shadow-lg">
+            <h4 class="fw-bold">Confirmar Saída</h4>
+            <p class="text-muted">Você tem certeza que deseja sair da sua conta?</p>
+            <div class="d-flex justify-content-center gap-2 mt-4">
+                <button id="logout-cancel-btn" type="button" class="btn btn-secondary">Cancelar</button>
+                <form asp-area="" asp-controller="Login" asp-action="Logout" method="post">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-danger">Sim, sair</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    @* Painel de Acessibilidade *@
+    <button id="btnAcessibilidade" aria-label="Abrir Opções de Acessibilidade">
+        <i data-lucide="accessibility" style="width: 32px; height: 32px;"></i>
+    </button>
+    <div id="painelAcessibilidade">
+        <h5 class="fw-bold mb-3 border-bottom pb-2">Acessibilidade</h5>
+        <button id="btnAltoContraste" class="btn btn-outline-dark btn-sm w-100 mb-2 text-start d-flex align-items-center gap-2">
+            <i data-lucide="contrast"></i> Alto Contraste
+        </button>
+        <button id="btnGuias" class="btn btn-outline-dark btn-sm w-100 mb-3 text-start d-flex align-items-center gap-2">
+            <i data-lucide="mouse-pointer-click"></i> Destacar Foco
+        </button>
+        <p class="small fw-bold mb-2">Tamanho do Texto</p>
+        <div class="d-flex gap-2">
+            <button id="btnDiminuirFonte" class="btn btn-light border btn-sm flex-fill">A-</button>
+            <button id="btnResetarFonte" class="btn btn-light border btn-sm flex-fill">Reset</button>
+            <button id="btnAumentarFonte" class="btn btn-light border btn-sm flex-fill">A+</button>
+        </div>
+    </div>
+
+    @if (ViewData["Title"]?.ToString() != "Login")
+    {
+        <header class="bg-dark-blue-primary shadow-sm sticky-top">
+            <div class="container py-3 d-flex justify-content-between align-items-center">
+                <a asp-area="" asp-controller="Home" asp-action="Index" class="text-decoration-none d-flex align-items-center">
+                    <div class="bg-brand-orange p-2 rounded d-flex align-items-center justify-content-center" style="width: 40px; height: 40px;">
+                        <i data-lucide="wrench" class="text-white"></i>
+                    </div>
+                    <div class="ms-3 d-none d-sm-block">
+                        <h1 class="h5 mb-0 fw-bold text-white">ML3 Peças</h1>
+                    </div>
+                </a>
+                
+                <div class="flex-grow-1 mx-4 d-none d-md-block">
+                    <form asp-area="" asp-controller="Catalogo" asp-action="Index" method="get" class="input-group">
+                        <input type="text" name="CurrentSearch" class="form-control" placeholder="Buscar peças...">
+                        <button class="btn btn-primary" type="submit"><i data-lucide="search" class="text-white"></i></button>
+                    </form>
+                </div>
+
+                <div class="d-flex align-items-center">
+                    @if (isUserLogged)
+                    {
+                        <span class="text-white me-3 d-none d-lg-inline">Olá, <strong>@currentUserName</strong></span>
+                        <button id="logout-btn" class="btn btn-sm btn-outline-light me-3"><i data-lucide="log-out"></i></button>
+                        <a asp-area="" asp-controller="Cart" asp-action="Index" class="text-white position-relative">
+                            <i data-lucide="shopping-cart"></i>
+                            <span id="cart-badge" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger @(cartItemCount == 0 ? "d-none" : "")">@cartItemCount</span>
+                        </a>
+                    }
+                    else
+                    {
+                        <a asp-area="" asp-controller="Login" asp-action="Index" class="btn btn-primary btn-sm me-3">Entrar</a>
+                        <a asp-area="" asp-controller="Cart" asp-action="Index" class="text-white"><i data-lucide="shopping-cart"></i></a>
+                    }
+                </div>
+            </div>
+        </header>
+    }
+    
+    <main role="main" class="pb-5">
+        @RenderBody()
+    </main>
+
+    @if (ViewData["Title"]?.ToString() != "Login") 
+    { 
+        <partial name="_Footer" /> 
+    }
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://vlibras.gov.br/app/vlibras-plugin.js"></script>
+    
+    <script>
+        new window.VLibras.Widget('https://vlibras.gov.br/app');
+        lucide.createIcons();
+
+        document.addEventListener('DOMContentLoaded', function() {
+            var btnAces = document.getElementById("btnAcessibilidade");
+            var painel = document.getElementById("painelAcessibilidade");
+            
+            if(btnAces) {
+                btnAces.onclick = function() {
+                    painel.classList.toggle("ativo");
+                };
+            }
+
+            // Tamanho da Fonte
+            var fSize = localStorage.getItem("fSize") || 1;
+            function applyF(s) { 
+                document.documentElement.style.fontSize = s + "em"; 
+                localStorage.setItem("fSize", s); 
+            }
+            applyF(fSize);
+
+            document.getElementById("btnAumentarFonte").onclick = function() {
+                if(fSize < 1.4) fSize = parseFloat(fSize) + 0.1; 
+                applyF(fSize);
+            };
+            document.getElementById("btnDiminuirFonte").onclick = function() {
+                if(fSize > 0.8) fSize = parseFloat(fSize) - 0.1; 
+                applyF(fSize);
+            };
+            document.getElementById("btnResetarFonte").onclick = function() {
+                fSize = 1; 
+                applyF(fSize);
+            };
+
+            // Alto Contraste Persistente
+            if(localStorage.getItem("hc") === "true") {
+                document.body.classList.add("alto-contraste");
+            }
+            
+            document.getElementById("btnAltoContraste").onclick = function() {
+                document.body.classList.toggle("alto-contraste");
+                localStorage.setItem("hc", document.body.classList.contains("alto-contraste"));
+            };
+
+            document.getElementById("btnGuias").onclick = function() {
+                document.body.classList.toggle("guias-visuais");
+            };
+
+            // Modal Logout
+            var lBtn = document.getElementById('logout-btn');
+            var lPop = document.getElementById('logout-popup');
+            var cBtn = document.getElementById('logout-cancel-btn');
+
+            if(lBtn) {
+                lBtn.onclick = function(e) {
+                    e.preventDefault();
+                    lPop.style.display = 'flex';
+                };
+            }
+            if(cBtn) {
+                cBtn.onclick = function() {
+                    lPop.style.display = 'none';
+                };
+            }
+        });
+    </script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
